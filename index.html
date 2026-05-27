@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Nordic Ambient · Drone</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;background:#07090f;overflow-x:hidden;}
+.app{
+  font-family:'Space Mono',monospace;
+  background:#07090f;color:#a8c4d8;
+  padding:16px;max-width:900px;margin:0 auto;
+  padding-bottom:40px;
+}
+.title{font-size:10px;letter-spacing:.3em;color:#2a4060;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.title::after{content:'';flex:1;height:.5px;background:#111a28;}
+.visualizer{width:100%;height:56px;background:#04060c;border-radius:8px;margin-bottom:12px;overflow:hidden;}
+.visualizer canvas{width:100%;height:100%;display:block;}
+
+/* Drone */
+.drone-section{background:#04060c;border-radius:10px;padding:14px;margin-bottom:12px;}
+.section-hd{font-size:9px;letter-spacing:.22em;color:#2a4060;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.section-hd::after{content:'';flex:1;height:.5px;background:#111a28;}
+.drone-pads{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;}
+@media(max-width:500px){.drone-pads{grid-template-columns:repeat(4,1fr);}}
+.drone-pad{
+  border-radius:8px;border:1px solid #1a2a3a;background:#07090f;
+  cursor:pointer;padding:12px 6px 10px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  transition:border-color .15s,background .15s;position:relative;overflow:hidden;
+  touch-action:none;
+}
+.drone-pad.held{border-color:#3a6aaa;background:#0a1628;}
+.drone-pad .dn{font-size:13px;font-weight:700;color:#6a9ab0;letter-spacing:.05em;}
+.drone-pad .dt{font-size:8px;color:#2a4050;letter-spacing:.1em;text-transform:uppercase;}
+.hold-ring{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:#1a3a6a;transition:background .2s;}
+.drone-pad.held .hold-ring{background:#5a9ad0;}
+.drone-controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.d-ctl{display:flex;flex-direction:column;gap:4px;}
+.d-ctl-label{font-size:8px;letter-spacing:.15em;color:#2a4060;text-transform:uppercase;}
+.d-ctl-val{font-size:9px;color:#4a7a9a;}
+
+/* Transport */
+.transport{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+.t-btn{
+  background:#0a0f1a;border:1px solid #1a3050;border-radius:8px;color:#4a8ab0;
+  font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.15em;text-transform:uppercase;
+  cursor:pointer;padding:9px 13px;transition:background .1s,color .1s;
+  display:flex;align-items:center;gap:5px;touch-action:manipulation;
+}
+.t-btn:hover,.t-btn:active{background:#0e1a2c;color:#7ab4f0;}
+.t-btn.active{background:#0a1e38;border-color:#2a5070;color:#6aa4d0;}
+.bpm-box{
+  background:#04060c;border:1px solid #111a28;border-radius:8px;
+  padding:6px 10px;display:flex;align-items:center;gap:8px;margin-left:auto;
+}
+.bpm-box span{font-size:9px;color:#2a4060;letter-spacing:.1em;text-transform:uppercase;}
+.bpm-val{font-size:10px;color:#4a8ab0;min-width:38px;}
+
+/* Timeline */
+.timeline-wrap{background:#04060c;border-radius:10px;padding:12px;margin-bottom:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.tl-header{display:flex;margin-bottom:6px;padding-left:66px;}
+.tl-beat{font-size:8px;color:#1e3050;text-align:center;flex-shrink:0;width:26px;}
+.tl-rows{display:flex;flex-direction:column;gap:4px;}
+.tl-row{display:flex;align-items:center;}
+.tl-label{
+  width:58px;flex-shrink:0;font-size:8px;color:#2e4a60;
+  text-transform:uppercase;letter-spacing:.08em;
+  text-align:right;padding-right:8px;cursor:pointer;transition:color .1s;
+}
+.tl-label:hover,.tl-label:active{color:#5a8aa0;}
+.tl-label.muted{color:#1a2a38;text-decoration:line-through;}
+.tl-cells{display:flex;gap:3px;}
+.tl-cell{
+  width:24px;height:24px;border-radius:4px;background:#0a0f1a;
+  border:1px solid #111a28;cursor:pointer;
+  transition:border-color .08s;flex-shrink:0;touch-action:none;
+}
+.tl-cell.on{border-color:transparent;}
+.tl-cell.current-col{outline:1px solid rgba(100,170,230,.35);}
+.tl-cell.playing-flash{filter:brightness(2.2);}
+
+/* Pads */
+.pads-label{font-size:9px;letter-spacing:.2em;color:#1e3050;text-transform:uppercase;margin-bottom:8px;}
+.pads{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;}
+@media(max-width:400px){.pads{grid-template-columns:repeat(4,1fr);}}
+.pad{
+  aspect-ratio:1.6;border-radius:8px;border:none;cursor:pointer;
+  position:relative;overflow:hidden;
+  transition:transform .08s,filter .08s;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:7px;
+  touch-action:manipulation;
+}
+.pad:active{transform:scale(.91);}
+.pad.playing{filter:brightness(1.7);}
+.pad .pad-name{font-size:8px;letter-spacing:.1em;text-transform:uppercase;opacity:.65;color:#fff;position:relative;z-index:1;}
+.pad .pad-sub{font-size:7px;opacity:.38;color:#fff;letter-spacing:.04em;position:relative;z-index:1;}
+.pad .pad-ring{position:absolute;inset:0;border-radius:8px;border:1px solid rgba(255,255,255,.06);}
+.pad-ripple{
+  position:absolute;border-radius:50%;background:rgba(180,220,255,.12);
+  width:14px;height:14px;top:50%;left:50%;
+  transform:translate(-50%,-50%) scale(0);
+  animation:ripple .7s ease-out forwards;pointer-events:none;
+}
+@keyframes ripple{to{transform:translate(-50%,-50%) scale(10);opacity:0;}}
+
+/* FX */
+.fx-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.fx-box{background:#04060c;border-radius:10px;padding:12px;}
+.fx-box .fx-label{font-size:9px;letter-spacing:.15em;color:#2a4060;text-transform:uppercase;margin-bottom:8px;}
+.sl-row{margin-bottom:7px;}
+.sl-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+.sl-hd span{font-size:8px;letter-spacing:.1em;color:#1e3050;text-transform:uppercase;}
+.sl-hd .sv{color:#4a7a9a;font-size:8px;}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:3px;border-radius:2px;
+  background:#1a2a3a;outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:20px;height:20px;
+  border-radius:50%;background:#3a7aaa;border:none;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="title">nordic ambient · drone</div>
+  <div class="visualizer"><canvas id="vis"></canvas></div>
+
+  <div class="drone-section">
+    <div class="section-hd">drone tones — hold to sustain</div>
+    <div class="drone-pads" id="dronePads"></div>
+    <div class="drone-controls">
+      <div class="d-ctl">
+        <div class="d-ctl-label">attack</div>
+        <input type="range" id="droneAtk" min="100" max="8000" value="2000">
+        <div class="d-ctl-val" id="drnAtkVal">2.0s</div>
+      </div>
+      <div class="d-ctl">
+        <div class="d-ctl-label">release</div>
+        <input type="range" id="droneFade" min="500" max="12000" value="4000">
+        <div class="d-ctl-val" id="drnFadeVal">4.0s</div>
+      </div>
+      <div class="d-ctl">
+        <div class="d-ctl-label">harmonics</div>
+        <input type="range" id="droneHarm" min="0" max="100" value="50">
+        <div class="d-ctl-val" id="drnHarmVal">50%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="transport">
+    <button class="t-btn" id="playBtn"><i class="ti ti-player-play"></i><span id="playLabel">play</span></button>
+    <button class="t-btn" id="clearBtn"><i class="ti ti-trash"></i><span>clear</span></button>
+    <button class="t-btn" id="randBtn"><i class="ti ti-wand"></i><span>random</span></button>
+    <div class="bpm-box">
+      <span>bpm</span>
+      <input type="range" id="tempo" min="30" max="100" value="58">
+      <span class="bpm-val" id="tempoVal">58</span>
+    </div>
+  </div>
+
+  <div class="timeline-wrap">
+    <div class="tl-header" id="tlHeader"></div>
+    <div class="tl-rows" id="tlRows"></div>
+  </div>
+
+  <div class="pads-label">texture pads</div>
+  <div class="pads" id="pads"></div>
+
+  <div class="fx-row">
+    <div class="fx-box">
+      <div class="fx-label">space</div>
+      <div class="sl-row"><div class="sl-hd"><span>reverb</span><span class="sv" id="revVal">80%</span></div><input type="range" id="reverb" min="0" max="100" value="80"></div>
+      <div class="sl-row"><div class="sl-hd"><span>delay</span><span class="sv" id="delVal">45%</span></div><input type="range" id="delay" min="0" max="100" value="45"></div>
+      <div class="sl-row"><div class="sl-hd"><span>shimmer</span><span class="sv" id="shimVal">40%</span></div><input type="range" id="shimmer" min="0" max="100" value="40"></div>
+    </div>
+    <div class="fx-box">
+      <div class="fx-label">tone</div>
+      <div class="sl-row"><div class="sl-hd"><span>filter</span><span class="sv" id="filtVal">55%</span></div><input type="range" id="filter" min="0" max="100" value="55"></div>
+      <div class="sl-row"><div class="sl-hd"><span>depth</span><span class="sv" id="depthVal">60%</span></div><input type="range" id="depth" min="0" max="100" value="60"></div>
+      <div class="sl-row"><div class="sl-hd"><span>volume</span><span class="sv" id="volVal">70%</span></div><input type="range" id="volume" min="0" max="100" value="70"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DRONE_DATA=[
+  {name:'D1',sub:'root',freq:36.71,color:'#0e2040'},
+  {name:'A1',sub:'fifth',freq:55.00,color:'#0e2a38'},
+  {name:'D2',sub:'octave',freq:73.42,color:'#0e2040'},
+  {name:'F2',sub:'minor 3rd',freq:87.31,color:'#0e1e2e'},
+  {name:'A2',sub:'fifth',freq:110.0,color:'#0e2a38'},
+  {name:'C3',sub:'minor 7th',freq:130.81,color:'#162030'},
+  {name:'D3',sub:'2nd oct',freq:146.83,color:'#0e2040'},
+  {name:'G2',sub:'fourth',freq:98.00,color:'#102830'},
+];
+const PAD_DATA=[
+  {name:'Frost',sub:'ice crystal',color:'#0d1e38',cellColor:'#1a3868',freq:523,type:'crystal'},
+  {name:'Fjord',sub:'deep water',color:'#081c28',cellColor:'#0e3050',freq:55,type:'water'},
+  {name:'Forest',sub:'pine breath',color:'#0c1e14',cellColor:'#1a3820',freq:0,type:'forest'},
+  {name:'Wind',sub:'arctic gust',color:'#141422',cellColor:'#282848',freq:0,type:'arcwind'},
+  {name:'Choir',sub:'voices far',color:'#1e1428',cellColor:'#3a2260',freq:220,type:'choir'},
+  {name:'Snow',sub:'static hiss',color:'#101820',cellColor:'#1e3040',freq:0,type:'snow'},
+  {name:'Stone',sub:'low rumble',color:'#181410',cellColor:'#382820',freq:40,type:'rumble'},
+  {name:'Aurora',sub:'shimmering',color:'#0c1c1e',cellColor:'#144040',freq:880,type:'aurora'},
+];
+const STEPS=16;
+let pattern=Array.from({length:8},()=>Array(STEPS).fill(false));
+let muted=Array(8).fill(false);
+let audioCtx=null,reverbNode=null,delayNode=null,filterNode=null;
+let masterGain=null,shimmerGain=null,depthLFO=null,depthLFOGain=null;
+let looping=false,loopInterval=null,currentStep=0;
+let droneNodes={};
+let droneAtk=2000,droneFade=4000,droneHarm=0.5;
+
+function initAudio(){
+  if(audioCtx)return;
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=audioCtx.createGain(); masterGain.gain.value=0.7;
+  filterNode=audioCtx.createBiquadFilter(); filterNode.type='lowpass'; filterNode.frequency.value=6000;
+  depthLFO=audioCtx.createOscillator(); depthLFO.frequency.value=0.08;
+  depthLFOGain=audioCtx.createGain(); depthLFOGain.gain.value=200;
+  depthLFO.connect(depthLFOGain); depthLFOGain.connect(filterNode.frequency); depthLFO.start();
+  reverbNode=audioCtx.createConvolver(); createReverb(6);
+  const reverbGain=audioCtx.createGain(); reverbGain.gain.value=0.8;
+  delayNode=audioCtx.createDelay(3.0); delayNode.delayTime.value=0.45;
+  const delayFeedback=audioCtx.createGain(); delayFeedback.gain.value=0.4;
+  const delayGain=audioCtx.createGain(); delayGain.gain.value=0.4;
+  shimmerGain=audioCtx.createGain(); shimmerGain.gain.value=0.4;
+  filterNode.connect(delayNode); filterNode.connect(reverbNode);
+  filterNode.connect(masterGain); filterNode.connect(shimmerGain);
+  shimmerGain.connect(masterGain);
+  delayNode.connect(delayFeedback); delayFeedback.connect(delayNode);
+  delayNode.connect(delayGain); delayGain.connect(masterGain);
+  reverbNode.connect(reverbGain); reverbGain.connect(masterGain);
+  masterGain.connect(audioCtx.destination);
+  startVisualizer();
+}
+function createReverb(s){
+  const rate=audioCtx.sampleRate,len=rate*s;
+  const buf=audioCtx.createBuffer(2,len,rate);
+  for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,1.8);}
+  reverbNode.buffer=buf;
+}
+function startDrone(idx){
+  if(!audioCtx)initAudio();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  if(droneNodes[idx])return;
+  const dn=DRONE_DATA[idx];
+  const nodes=[];
+  const mdg=audioCtx.createGain();
+  mdg.gain.setValueAtTime(0,audioCtx.currentTime);
+  mdg.gain.linearRampToValueAtTime(0.45,audioCtx.currentTime+droneAtk/1000);
+  mdg.connect(filterNode);
+  const vibLFO=audioCtx.createOscillator(); vibLFO.frequency.value=0.12+Math.random()*0.08;
+  const vibGain=audioCtx.createGain(); vibGain.gain.value=dn.freq*0.004;
+  vibLFO.connect(vibGain); vibLFO.start();
+  [1,2,3,5].forEach((h,i)=>{
+    const o=audioCtx.createOscillator(); o.type='sine'; o.frequency.value=dn.freq*h;
+    vibGain.connect(o.frequency);
+    const g=audioCtx.createGain(); g.gain.value=[0.5,0.25*droneHarm,0.15*droneHarm,0.08*droneHarm][i];
+    o.connect(g); g.connect(mdg); o.start(); nodes.push(o);
+  });
+  const o2=audioCtx.createOscillator(); o2.type='sine'; o2.frequency.value=dn.freq*1.003;
+  const g2=audioCtx.createGain(); g2.gain.value=0.15;
+  o2.connect(g2); g2.connect(mdg); o2.start(); nodes.push(o2);
+  droneNodes[idx]={nodes,masterDroneGain:mdg,vibLFO};
+  document.querySelectorAll('.drone-pad')[idx]?.classList.add('held');
+}
+function stopDrone(idx){
+  const d=droneNodes[idx]; if(!d)return;
+  const ft=droneFade/1000;
+  d.masterDroneGain.gain.setValueAtTime(d.masterDroneGain.gain.value,audioCtx.currentTime);
+  d.masterDroneGain.gain.linearRampToValueAtTime(0,audioCtx.currentTime+ft);
+  d.vibLFO.stop(audioCtx.currentTime+ft+0.1);
+  d.nodes.forEach(n=>{try{n.stop(audioCtx.currentTime+ft+0.1);}catch(e){}});
+  delete droneNodes[idx];
+  document.querySelectorAll('.drone-pad')[idx]?.classList.remove('held');
+}
+
+const dronePadsEl=document.getElementById('dronePads');
+DRONE_DATA.forEach((dn,i)=>{
+  const el=document.createElement('div'); el.className='drone-pad'; el.style.background=dn.color;
+  el.innerHTML=`<div class="dn">${dn.name}</div><div class="dt">${dn.sub}</div><div class="hold-ring"></div>`;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();startDrone(i);});
+  el.addEventListener('pointerup',()=>stopDrone(i));
+  el.addEventListener('pointercancel',()=>stopDrone(i));
+  el.addEventListener('pointerleave',()=>{if(droneNodes[i])stopDrone(i);});
+  dronePadsEl.appendChild(el);
+});
+
+document.getElementById('droneAtk').addEventListener('input',function(){droneAtk=+this.value;document.getElementById('drnAtkVal').textContent=(droneAtk/1000).toFixed(1)+'s';});
+document.getElementById('droneFade').addEventListener('input',function(){droneFade=+this.value;document.getElementById('drnFadeVal').textContent=(droneFade/1000).toFixed(1)+'s';});
+document.getElementById('droneHarm').addEventListener('input',function(){droneHarm=this.value/100;document.getElementById('drnHarmVal').textContent=this.value+'%';});
+
+function playPad(index,quiet){
+  if(!audioCtx)initAudio();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  const pad=PAD_DATA[index];
+  const g=audioCtx.createGain();
+  g.gain.setValueAtTime(0,audioCtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.3,audioCtx.currentTime+0.08);
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+3.5);
+  g.connect(filterNode);
+  switch(pad.type){
+    case'crystal':[1,2.76,5.4,8.93].forEach((r,i)=>{const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=pad.freq*r;const og=audioCtx.createGain();og.gain.value=[.5,.3,.15,.08][i];o.connect(og);og.connect(g);o.start();o.stop(audioCtx.currentTime+3.5);});break;
+    case'water':{const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=pad.freq;const lfo=audioCtx.createOscillator();lfo.frequency.value=0.3;const lg=audioCtx.createGain();lg.gain.value=8;lfo.connect(lg);lg.connect(o.frequency);o.connect(g);o.start();lfo.start();o.stop(audioCtx.currentTime+3.5);lfo.stop(audioCtx.currentTime+3.6);break;}
+    case'forest':{const buf=audioCtx.createBuffer(1,audioCtx.sampleRate,audioCtx.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const src=audioCtx.createBufferSource();src.buffer=buf;src.loop=true;const bf=audioCtx.createBiquadFilter();bf.type='bandpass';bf.frequency.value=1200;bf.Q.value=1.5;src.connect(bf);bf.connect(g);src.start();setTimeout(()=>{try{src.stop();}catch(e){}},3500);break;}
+    case'arcwind':[300,2800].forEach(freq=>{const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*.5,audioCtx.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const src=audioCtx.createBufferSource();src.buffer=buf;src.loop=true;const bf=audioCtx.createBiquadFilter();bf.type='bandpass';bf.frequency.value=freq;bf.Q.value=2;src.connect(bf);bf.connect(g);src.start();setTimeout(()=>{try{src.stop();}catch(e){}},3500);});break;
+    case'choir':[-7,-3,0,3,7].forEach(cents=>{const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=pad.freq*Math.pow(2,cents/1200);const vib=audioCtx.createOscillator();vib.frequency.value=4.5+Math.random();const vg=audioCtx.createGain();vg.gain.value=2;vib.connect(vg);vg.connect(o.frequency);const og=audioCtx.createGain();og.gain.value=0.18;o.connect(og);og.connect(g);o.start();vib.start();o.stop(audioCtx.currentTime+3.5);vib.stop(audioCtx.currentTime+3.6);});break;
+    case'snow':{const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*.5,audioCtx.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const src=audioCtx.createBufferSource();src.buffer=buf;src.loop=true;const bf=audioCtx.createBiquadFilter();bf.type='highpass';bf.frequency.value=5000;src.connect(bf);bf.connect(g);src.start();setTimeout(()=>{try{src.stop();}catch(e){}},3500);break;}
+    case'rumble':{const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=pad.freq;o.connect(g);o.start();o.stop(audioCtx.currentTime+3.5);const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*.5,audioCtx.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const src=audioCtx.createBufferSource();src.buffer=buf;src.loop=true;const bf=audioCtx.createBiquadFilter();bf.type='lowpass';bf.frequency.value=120;src.connect(bf);bf.connect(g);src.start();setTimeout(()=>{try{src.stop();}catch(e){}},3500);break;}
+    case'aurora':[1,1.5,2,2.5,3].forEach((r,i)=>{const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=pad.freq*r;const lfo=audioCtx.createOscillator();lfo.frequency.value=0.2+i*0.07;const lg=audioCtx.createGain();lg.gain.value=pad.freq*r*0.003;lfo.connect(lg);lg.connect(o.frequency);const og=audioCtx.createGain();og.gain.value=0.12;o.connect(og);og.connect(g);o.start();lfo.start();o.stop(audioCtx.currentTime+3.5);lfo.stop(audioCtx.currentTime+3.6);});break;
+  }
+  if(!quiet)animatePad(index);
+}
+function animatePad(index){
+  const el=document.querySelectorAll('.pad')[index]; if(!el)return;
+  el.classList.add('playing');
+  const r=document.createElement('div');r.className='pad-ripple';el.appendChild(r);
+  setTimeout(()=>{el.classList.remove('playing');r.remove();},700);
+}
+function flashCell(r,c){
+  const cell=document.querySelector(`.tl-cell[data-row="${r}"][data-col="${c}"]`);
+  if(cell){cell.classList.add('playing-flash');setTimeout(()=>cell.classList.remove('playing-flash'),90);}
+}
+
+const tlHeader=document.getElementById('tlHeader');
+const tlRows=document.getElementById('tlRows');
+for(let s=0;s<STEPS;s++){
+  const d=document.createElement('div');d.className='tl-beat';d.style.width='27px';
+  d.textContent=s%4===0?(s/4+1):'·';tlHeader.appendChild(d);
+}
+for(let r=0;r<8;r++){
+  const row=document.createElement('div');row.className='tl-row';
+  const label=document.createElement('div');label.className='tl-label';
+  label.textContent=PAD_DATA[r].name;
+  label.addEventListener('click',()=>{muted[r]=!muted[r];label.classList.toggle('muted',muted[r]);});
+  row.appendChild(label);
+  const cells=document.createElement('div');cells.className='tl-cells';
+  let isDragging=false,dragVal=false;
+  for(let s=0;s<STEPS;s++){
+    const cell=document.createElement('div');
+    cell.className='tl-cell';cell.dataset.row=r;cell.dataset.col=s;
+    cell.addEventListener('pointerdown',e=>{
+      e.preventDefault();isDragging=true;
+      dragVal=!pattern[r][s];toggleCell(r,s,dragVal);
+      cell.setPointerCapture(e.pointerId);
+    });
+    cell.addEventListener('pointermove',e=>{
+      if(!isDragging)return;
+      const t=document.elementFromPoint(e.clientX,e.clientY);
+      if(t&&t.dataset.row==r&&t.dataset.col!==undefined)toggleCell(r,parseInt(t.dataset.col),dragVal);
+    });
+    cell.addEventListener('pointerup',()=>{isDragging=false;});
+    cell.addEventListener('pointercancel',()=>{isDragging=false;});
+    cells.appendChild(cell);
+  }
+  row.appendChild(cells);tlRows.appendChild(row);
+}
+function toggleCell(r,s,val){
+  if(pattern[r][s]===val)return;
+  pattern[r][s]=val;
+  const cell=document.querySelector(`.tl-cell[data-row="${r}"][data-col="${s}"]`);
+  if(cell){cell.style.background=val?PAD_DATA[r].cellColor:'';cell.classList.toggle('on',val);}
+}
+function updateCursor(step){
+  document.querySelectorAll('.tl-cell').forEach(c=>c.classList.remove('current-col'));
+  document.querySelectorAll(`.tl-cell[data-col="${step}"]`).forEach(c=>c.classList.add('current-col'));
+}
+
+const padsEl=document.getElementById('pads');
+PAD_DATA.forEach((pad,i)=>{
+  const el=document.createElement('button');el.className='pad';el.style.background=pad.color;
+  el.innerHTML=`<div class="pad-ring"></div><span class="pad-name">${pad.name}</span><span class="pad-sub">${pad.sub}</span>`;
+  el.addEventListener('pointerdown',()=>playPad(i));
+  padsEl.appendChild(el);
+});
+
+document.getElementById('playBtn').addEventListener('click',()=>{
+  if(!audioCtx)initAudio();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  looping=!looping;
+  const btn=document.getElementById('playBtn');
+  const icon=btn.querySelector('i');
+  if(looping){btn.classList.add('active');icon.className='ti ti-player-stop';document.getElementById('playLabel').textContent='stop';currentStep=0;startLoop();}
+  else{btn.classList.remove('active');icon.className='ti ti-player-play';document.getElementById('playLabel').textContent='play';clearInterval(loopInterval);document.querySelectorAll('.tl-cell').forEach(c=>c.classList.remove('current-col'));}
+});
+document.getElementById('clearBtn').addEventListener('click',()=>{
+  for(let r=0;r<8;r++)for(let s=0;s<STEPS;s++)toggleCell(r,s,false);
+});
+document.getElementById('randBtn').addEventListener('click',()=>{
+  const probs=[.15,.2,.12,.1,.18,.08,.12,.1];
+  for(let r=0;r<8;r++)for(let s=0;s<STEPS;s++)toggleCell(r,s,Math.random()<probs[r]);
+});
+function startLoop(){
+  const bpm=parseInt(document.getElementById('tempo').value);
+  const interval=(60000/bpm)/4;
+  clearInterval(loopInterval);
+  loopInterval=setInterval(()=>{
+    updateCursor(currentStep);
+    for(let r=0;r<8;r++){if(pattern[r][currentStep]&&!muted[r]){playPad(r,true);animatePad(r);flashCell(r,currentStep);}}
+    currentStep=(currentStep+1)%STEPS;
+  },interval);
+}
+document.getElementById('tempo').addEventListener('input',function(){document.getElementById('tempoVal').textContent=this.value;if(looping){clearInterval(loopInterval);startLoop();}});
+document.getElementById('reverb').addEventListener('input',function(){document.getElementById('revVal').textContent=this.value+'%';if(reverbNode)createReverb(1+(this.value/100)*8);});
+document.getElementById('delay').addEventListener('input',function(){document.getElementById('delVal').textContent=this.value+'%';if(delayNode)delayNode.delayTime.value=(this.value/100)*1.2;});
+document.getElementById('shimmer').addEventListener('input',function(){document.getElementById('shimVal').textContent=this.value+'%';if(shimmerGain)shimmerGain.gain.value=this.value/100;});
+document.getElementById('filter').addEventListener('input',function(){document.getElementById('filtVal').textContent=this.value+'%';if(filterNode)filterNode.frequency.value=200+(this.value/100)*14000;});
+document.getElementById('depth').addEventListener('input',function(){document.getElementById('depthVal').textContent=this.value+'%';if(depthLFOGain)depthLFOGain.gain.value=(this.value/100)*500;});
+document.getElementById('volume').addEventListener('input',function(){document.getElementById('volVal').textContent=this.value+'%';if(masterGain)masterGain.gain.value=this.value/100;});
+
+function startVisualizer(){
+  const canvas=document.getElementById('vis');
+  const ctx2=canvas.getContext('2d');
+  const analyser=audioCtx.createAnalyser();analyser.fftSize=512;
+  masterGain.connect(analyser);
+  const dataArr=new Uint8Array(analyser.frequencyBinCount);
+  function draw(){
+    requestAnimationFrame(draw);
+    canvas.width=canvas.offsetWidth;canvas.height=canvas.offsetHeight;
+    analyser.getByteFrequencyData(dataArr);
+    ctx2.clearRect(0,0,canvas.width,canvas.height);
+    const barW=canvas.width/dataArr.length*2;let x=0;
+    for(let i=0;i<dataArr.length;i++){
+      const h=(dataArr[i]/255)*canvas.height;
+      const blue=Math.floor(160+(dataArr[i]/255)*95);
+      const alpha=0.2+(dataArr[i]/255)*0.8;
+      ctx2.fillStyle=`rgba(40,${Math.floor(80+(dataArr[i]/255)*60)},${blue},${alpha})`;
+      ctx2.fillRect(x,canvas.height-h,barW-.5,h);x+=barW;
+    }
+  }
+  draw();
+}
+</script>
+</body>
+</html>
